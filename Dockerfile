@@ -10,11 +10,17 @@ RUN mkdir -p ./calculadora/db \
  && test -s ./calculadora/db/calculadora-pro.db \
  && mvn -B -DskipTests clean package \
  && test -s ./target/api-regime-geral.jar
+
 FROM eclipse-temurin:25-jre
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends nginx curl && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /src/target/api-regime-geral.jar ./api-regime-geral.jar
 COPY --from=build /src/calculadora/db/calculadora-pro.db ./calculadora/db/calculadora-pro.db
-ENV SPRING_PROFILES_ACTIVE=offline SERVER_ADDRESS=0.0.0.0 SERVER_PORT=10000 JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=65 -XX:+UseSerialGC"
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY start.sh /app/start.sh
+RUN chmod +x /app/start.sh && chown -R 10001:10001 /app /var/lib/nginx /var/log/nginx /run
+ENV SPRING_PROFILES_ACTIVE=offline SERVER_ADDRESS=127.0.0.1 SERVER_PORT=8080 JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60 -XX:+UseSerialGC"
 EXPOSE 10000
 USER 10001:10001
-ENTRYPOINT ["java","-jar","/app/api-regime-geral.jar"]
+ENTRYPOINT ["/app/start.sh"]
